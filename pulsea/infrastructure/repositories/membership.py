@@ -21,7 +21,11 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
     statement = (
       select(MembershipORM)
-      .where(MembershipORM.client_id == client_id)
+      .where(
+        MembershipORM.client_id == client_id,
+        MembershipORM.purchase_date <= on,
+        MembershipORM.last_valid_date >= on,
+      )
       .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
     )
     for row in await self.session.scalars(statement):

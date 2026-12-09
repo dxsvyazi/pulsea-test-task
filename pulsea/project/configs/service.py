@@ -10,4 +10,4 @@ class ServiceSettings(BaseSettings):
   port: int = 8000
   reload: bool = False
   workers: int = 1
-  plans_config_json: Path = Path(__file__).with_name("plans.json")
+  plans_config_json: Path = Path(__file__).resolve().parents[3] / "plans.json"

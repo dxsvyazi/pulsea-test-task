@@ -2,7 +2,6 @@ from datetime import timezone
 
 from pulsea.domain.entities.visit import Visit
 from pulsea.infrastructure.models.visit import VisitORM
-from pulsea.shared.utils.timestamps import as_utc
 
 
 def orm_to_domain(row: VisitORM) -> Visit:
@@ -14,5 +13,5 @@ def domain_to_orm(visit: Visit, *, generate_id: bool = False) -> VisitORM:
   return VisitORM(
     id=None if generate_id else visit.id,
     membership_id=visit.membership_id,
-    checked_in_at=as_utc(visit.checked_in_at).replace(tzinfo=None),
+    checked_in_at=visit.checked_in_at.replace(tzinfo=None),
   )

@@ -1,5 +1,5 @@
 from dataclasses import FrozenInstanceError
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from inspect import Parameter, signature
 
 import pytest
@@ -68,6 +68,18 @@ def test_entities_are_frozen_and_keyword_only() -> None:
     assert all(parameter.kind is Parameter.KEYWORD_ONLY for parameter in signature(type(entity)).parameters.values())
     with pytest.raises(FrozenInstanceError):
       entity.id = 2
+
+
+def test_visit_normalizes_check_in_to_utc() -> None:
+  club_timezone = timezone(timedelta(hours=7))
+  visit = Visit(membership_id=1, checked_in_at=datetime(2026, 12, 9, 2, tzinfo=club_timezone))
+
+  assert visit.checked_in_at.isoformat() == "2026-12-08T19:00:00+00:00"
+
+
+def test_visit_rejects_check_in_without_a_timezone() -> None:
+  with pytest.raises(ValidationException):
+    Visit(membership_id=1, checked_in_at=datetime(2026, 12, 9, 2))
 
 
 @pytest.mark.parametrize(

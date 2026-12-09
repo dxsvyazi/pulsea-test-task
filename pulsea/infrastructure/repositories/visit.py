@@ -1,7 +1,7 @@
 from sqlalchemy import select
 
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.repositories import IVisitRepository
+from pulsea.domain.ports.repositories.visit import IVisitRepository
 from pulsea.infrastructure.mappers.visit import domain_to_orm, orm_to_domain
 from pulsea.infrastructure.models.membership import MembershipORM
 from pulsea.infrastructure.models.visit import VisitORM
@@ -10,18 +10,21 @@ from pulsea.infrastructure.repositories.base import SessionRepository
 
 class VisitRepository(SessionRepository, IVisitRepository):
   async def add(self, visit: Visit) -> Visit:
-    row = domain_to_orm(visit, generate_id=True)
-    session = self.session
-    session.add(row)
-    await session.flush()
+    row = domain_to_orm(visit, no_id=True)
+
+    self.session.add(row)
+    await self.session.flush()
+
     return orm_to_domain(row)
 
   async def list_for_client(self, client_id: int) -> list[Visit]:
-    statement = (
+    stmt = (
       select(VisitORM)
       .join(MembershipORM, VisitORM.membership_id == MembershipORM.id)
       .where(MembershipORM.client_id == client_id)
       .order_by(VisitORM.checked_in_at.desc(), VisitORM.id.desc())
     )
-    rows = await self.session.scalars(statement)
+
+    rows = await self.session.scalars(stmt)
+
     return [orm_to_domain(row) for row in rows]

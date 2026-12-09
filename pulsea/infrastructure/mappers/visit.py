@@ -8,10 +8,10 @@ def orm_to_domain(row: VisitORM) -> Visit:
   return Visit(id=row.id, membership_id=row.membership_id, checked_in_at=row.checked_in_at.replace(tzinfo=timezone.utc))
 
 
-def domain_to_orm(visit: Visit, *, generate_id: bool = False) -> VisitORM:
+def domain_to_orm(visit: Visit, *, no_id: bool = False) -> VisitORM:
   # Store UTC without an offset so SQLite can sort timestamps chronologically.
   return VisitORM(
-    id=None if generate_id else visit.id,
+    id=None if no_id else visit.id,
     membership_id=visit.membership_id,
     checked_in_at=visit.checked_in_at.replace(tzinfo=None),
   )

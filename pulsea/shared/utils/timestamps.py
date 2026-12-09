@@ -9,3 +9,7 @@ def as_utc(value: datetime) -> datetime:
     raise ValidationException("Timestamp must be timezone-aware")
 
   return value.astimezone(timezone.utc)
+
+
+def utc_now() -> datetime:
+  return datetime.now(timezone.utc)

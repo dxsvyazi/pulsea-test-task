@@ -4,7 +4,7 @@ from sqlalchemy import or_, select
 
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.errors import NoActiveMembership
-from pulsea.domain.repositories import IMembershipRepository
+from pulsea.domain.ports.repositories.membership import IMembershipRepository
 from pulsea.infrastructure.mappers.membership import domain_to_orm, orm_to_domain
 from pulsea.infrastructure.models.membership import MembershipORM
 from pulsea.infrastructure.repositories.base import SessionRepository
@@ -13,13 +13,14 @@ from pulsea.infrastructure.repositories.base import SessionRepository
 class MembershipRepository(SessionRepository, IMembershipRepository):
   async def add(self, membership: Membership) -> Membership:
     row = domain_to_orm(membership, generate_id=True)
-    session = self.session
-    session.add(row)
-    await session.flush()
+
+    self.session.add(row)
+    await self.session.flush()
+
     return orm_to_domain(row)
 
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
-    statement = (
+    stmt = (
       select(MembershipORM)
       .where(
         MembershipORM.client_id == client_id,
@@ -30,13 +31,16 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
       .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
       .limit(1)
     )
-    if (row := await self.session.scalar(statement)) is None:
+
+    if (row := await self.session.scalar(stmt)) is None:
       return None
 
     membership = orm_to_domain(row)
+
     return membership if membership.is_active(on=on) else None
 
   async def update_remaining_sessions(self, membership: Membership) -> None:
     if membership.id is None or (row := await self.session.get(MembershipORM, membership.id)) is None:
       raise NoActiveMembership
+
     row.remaining_sessions = membership.remaining_sessions.value

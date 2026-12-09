@@ -23,20 +23,26 @@ class RemainingSessions(IValueObject[int | None]):
   def _comparison_value(other: object) -> int | None | NotImplementedType:
     if isinstance(other, RemainingSessions):
       return other.value
+
     if type(other) is int:
       return other
+
     return NotImplemented
 
   def __eq__(self, other: object) -> bool:
     value = self._comparison_value(other)
+
     if value is NotImplemented:
       return NotImplemented
+
     return self.value == value
 
   def __lt__(self, other: object) -> bool:
     value = self._comparison_value(other)
+
     if value is NotImplemented:
       return NotImplemented
+
     return self.value is not None and (value is None or self.value < value)
 
   def __hash__(self) -> int:
@@ -45,8 +51,11 @@ class RemainingSessions(IValueObject[int | None]):
   def __sub__(self, amount: int) -> Self:
     if type(amount) is not int:
       return NotImplemented
+
     if amount < 0:
       raise ValidationException("Sessions to subtract must be nonnegative")
+
     if self.value is None:
       return self
+
     return type(self)(value=self.value - amount)

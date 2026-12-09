@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from pulsea.application.errors import ClientNotFound
 from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.uow import IUnitOfWork
 from pulsea.domain.entities.client import Client
@@ -44,10 +43,6 @@ class GetClient:
   async def execute(self, client_id: int) -> ClientDetails:
     async with self.uow.begin():
       client = await self.clients.get(client_id)
-
-      if client is None:
-        raise ClientNotFound
-
       active_membership = await self.memberships.get_active(client_id, on=self.clock().date())
 
       return ClientDetails(client=client, active_membership=active_membership)

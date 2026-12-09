@@ -10,7 +10,7 @@ from pulsea.domain.entities.client import Client
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.errors import NoActiveMembership
+from pulsea.domain.exceptions.membership import NoActiveMembership
 from pulsea.domain.validation import validate
 from pulsea.domain.value_objects.base import IValueObject
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber

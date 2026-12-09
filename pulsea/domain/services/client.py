@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from pulsea.domain.entities.client import Client
-from pulsea.domain.errors import DuplicatePhoneNumber
+from pulsea.domain.exceptions.client import ClientNotFound, DuplicatePhoneNumber
 from pulsea.domain.ports.repositories.client import IClientRepository
 
 
@@ -17,5 +17,9 @@ class ClientService:
 
     return registered
 
-  async def get(self, client_id: int) -> Client | None:
-    return await self.repository.get(client_id)
+  async def get(self, client_id: int) -> Client:
+    client = await self.repository.get(client_id)
+    if client is None:
+      raise ClientNotFound
+
+    return client

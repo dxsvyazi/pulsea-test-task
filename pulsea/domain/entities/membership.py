@@ -4,7 +4,7 @@ from typing import Any, Self
 
 from pulsea.domain.entities.base import BaseEntity
 from pulsea.domain.entities.plan import Plan
-from pulsea.domain.errors import NoActiveMembership
+from pulsea.domain.exceptions.membership import NoActiveMembership
 from pulsea.domain.validation import validate
 from pulsea.domain.value_objects.membership import RemainingSessions
 from pulsea.shared.exceptions import ValidationException

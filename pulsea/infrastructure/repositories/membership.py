@@ -3,7 +3,7 @@ from datetime import date
 from sqlalchemy import or_, select
 
 from pulsea.domain.entities.membership import Membership
-from pulsea.domain.errors import NoActiveMembership
+from pulsea.domain.exceptions.membership import NoActiveMembership
 from pulsea.domain.ports.repositories.membership import IMembershipRepository
 from pulsea.infrastructure.mappers.membership import domain_to_orm, orm_to_domain
 from pulsea.infrastructure.models.membership import MembershipORM

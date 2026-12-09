@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from pulsea.domain.entities.membership import Membership
-from pulsea.domain.errors import ActiveMembershipExists
+from pulsea.domain.exceptions.membership import ActiveMembershipExists
 from pulsea.domain.ports.repositories.membership import IMembershipRepository
 
 

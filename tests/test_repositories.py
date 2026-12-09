@@ -10,7 +10,8 @@ from pulsea.domain.entities.client import Client
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.errors import ActiveMembershipExists, DuplicatePhoneNumber
+from pulsea.domain.exceptions.client import DuplicatePhoneNumber
+from pulsea.domain.exceptions.membership import ActiveMembershipExists
 from pulsea.domain.services.client import ClientService
 from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.services.plan import PlanService

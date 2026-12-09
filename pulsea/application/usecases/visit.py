@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.uow import IUnitOfWork
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.errors import NoActiveMembership
+from pulsea.domain.exceptions.membership import NoActiveMembership
 from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.services.visit import VisitService
 

@@ -4,20 +4,24 @@ from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from pulsea.application.errors import ClientNotFound, PlanNotFound
 from pulsea.application.usecases.client import GetClient, RegisterClient, RegisterClientCommand
 from pulsea.application.usecases.membership import PurchaseMembership, PurchaseMembershipCommand
 from pulsea.application.usecases.plan import ListPlans, SeedPlans
 from pulsea.application.usecases.visit import ListVisits, RecordVisit
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.errors import ActiveMembershipExists, DuplicatePhoneNumber, NoActiveMembership
+from pulsea.domain.exceptions.client import ClientNotFound, DuplicatePhoneNumber
+from pulsea.domain.exceptions.membership import ActiveMembershipExists, NoActiveMembership
+from pulsea.domain.exceptions.plan import PlanNotFound
+from pulsea.domain.ports.repositories.client import IClientRepository
+from pulsea.domain.ports.repositories.plan import IPlanRepository
 from pulsea.domain.services.client import ClientService
 from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.services.plan import PlanService
@@ -80,6 +84,19 @@ def purchase_membership(uow: SqlAlchemyUnitOfWork, clock: FixedClock) -> Purchas
     MembershipService(MembershipRepository(uow.session_manager)),
     clock,
   )
+
+
+@pytest.mark.asyncio
+async def test_lookup_services_raise_for_missing_entities() -> None:
+  client_repository = AsyncMock(spec=IClientRepository)
+  client_repository.get.return_value = None
+  plan_repository = AsyncMock(spec=IPlanRepository)
+  plan_repository.get.return_value = None
+
+  with pytest.raises(ClientNotFound):
+    await ClientService(client_repository).get(1)
+  with pytest.raises(PlanNotFound):
+    await PlanService(plan_repository).get(1)
 
 
 @pytest.mark.asyncio

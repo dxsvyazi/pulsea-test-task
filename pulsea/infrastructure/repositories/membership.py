@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.errors import NoActiveMembership
@@ -25,14 +25,16 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
         MembershipORM.client_id == client_id,
         MembershipORM.purchase_date <= on,
         MembershipORM.last_valid_date >= on,
+        or_(MembershipORM.remaining_sessions.is_(None), MembershipORM.remaining_sessions > 0),
       )
       .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
+      .limit(1)
     )
-    for row in await self.session.scalars(statement):
-      membership = orm_to_domain(row)
-      if membership.is_active(on=on):
-        return membership
-    return None
+    if (row := await self.session.scalar(statement)) is None:
+      return None
+
+    membership = orm_to_domain(row)
+    return membership if membership.is_active(on=on) else None
 
   async def update_remaining_sessions(self, membership: Membership) -> None:
     if membership.id is None or (row := await self.session.get(MembershipORM, membership.id)) is None:

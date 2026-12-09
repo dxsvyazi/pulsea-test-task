@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
+from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from pulsea.domain.entities.client import Client
@@ -13,6 +14,7 @@ from pulsea.domain.errors import DuplicatePhoneNumber
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber
 from pulsea.domain.value_objects.plan import PlanDuration, PlanName, PlanPrice, SessionAllowance
 from pulsea.infrastructure.models.base import BaseORM
+from pulsea.infrastructure.models.membership import MembershipORM
 from pulsea.infrastructure.repositories.client import ClientRepository
 from pulsea.infrastructure.repositories.membership import MembershipRepository
 from pulsea.infrastructure.repositories.plan import PlanRepository
@@ -118,6 +120,38 @@ async def test_membership_lookup_respects_dates_and_persisted_session_balance(uo
 
   async with uow.begin():
     assert await memberships.get_active(client.id, on=last_valid_date) is None
+
+
+@pytest.mark.asyncio
+async def test_active_lookup_loads_only_the_eligible_membership(uow: SqlAlchemyUnitOfWork) -> None:
+  clients = ClientRepository(uow.session_manager)
+  plans = PlanRepository(uow.session_manager)
+  memberships = MembershipRepository(uow.session_manager)
+  unlimited = make_plan(3, None)
+  limited = make_plan(1, 1)
+  today = date(2026, 12, 9)
+
+  async with uow.begin():
+    client = await clients.add(make_client("Anna", "+79991234567"))
+    assert client.id is not None
+    await plans.seed([limited, unlimited])
+    eligible = await memberships.add(Membership.purchase(client_id=client.id, plan=unlimited, purchase_date=today))
+    exhausted = Membership.purchase(client_id=client.id, plan=limited, purchase_date=today).consume_session(on=today)
+    await memberships.add(exhausted)
+
+  loaded_ids: list[int] = []
+
+  def record_load(row: MembershipORM, _context: object) -> None:
+    loaded_ids.append(row.id)
+
+  event.listen(MembershipORM, "load", record_load)
+  try:
+    async with uow.begin():
+      assert await memberships.get_active(client.id, on=today) == eligible
+  finally:
+    event.remove(MembershipORM, "load", record_load)
+
+  assert loaded_ids == [eligible.id]
 
 
 @pytest.mark.asyncio

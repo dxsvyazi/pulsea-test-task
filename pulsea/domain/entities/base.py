@@ -42,8 +42,8 @@ class BaseEntity[T]:
     self.validate()
 
   def validate(self) -> None:
-    for field, validator in self._field_validators.items():
-      self._set(field, validator(getattr(self, field)))
+    for field in self._field_validators:
+      self._set(field, getattr(self, field))
 
   def validate_types(self) -> None:
     for key, expected in self.value_objects.items():

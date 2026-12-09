@@ -68,13 +68,13 @@ class BaseEntity[T]:
     return dict(map(partial(get_validate_entry, cls=cls), filter(is_validate_decorator, attributes.values())))
 
   def _set(self, key: str, value: Any) -> None:
+    if (validator := self._field_validators.get(key)) is not None:
+      value = validator(value)
+
     if (expected := self.value_objects.get(key)) is not None:
       if not isinstance(value, IValueObject):
         value = expected(value=value)
 
       require_type(value, expected)
-
-    if (validator := self._field_validators.get(key)) is not None:
-      value = validator(value)
 
     object.__setattr__(self, key, value)

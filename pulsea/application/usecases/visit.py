@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from pulsea.application.ports.clock import Clock
+from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.uow import IUnitOfWork
 from pulsea.domain.entities.visit import Visit
 from pulsea.domain.errors import NoActiveMembership
@@ -13,7 +13,7 @@ class RecordVisit:
   uow: IUnitOfWork
   memberships: MembershipService
   visits: VisitService
-  clock: Clock
+  clock: IClock
 
   async def execute(self, client_id: int) -> int | None:
     async with self.uow.begin(write=True):

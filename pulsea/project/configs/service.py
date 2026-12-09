@@ -1,9 +1,11 @@
 from pathlib import Path
 
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import SettingsConfigDict
+
+from pulsea.project.configs import CustomBaseSettings
 
 
-class ServiceSettings(BaseSettings):
+class ServiceSettings(CustomBaseSettings):
   model_config = SettingsConfigDict(env_prefix="SERVICE_")
 
   host: str = "127.0.0.1"

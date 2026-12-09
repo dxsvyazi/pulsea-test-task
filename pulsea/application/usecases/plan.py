@@ -25,6 +25,7 @@ class SeedPlans:
           duration_days=PlanDuration(value=raw_plan["duration_days"]),
           price_rubles=PlanPrice(value=raw_plan["price_rubles"]),
         )
+
         await self.plans.seed(plan)
 
 

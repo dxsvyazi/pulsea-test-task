@@ -1,5 +1,6 @@
 from typing import Final
 
+MAX_ENTITY_ID: Final[int] = 2**63 - 1
 MAX_NAME_LEN: Final[int] = 250
 
 MIN_PHONE_DIGITS: Final[int] = 2

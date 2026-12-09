@@ -4,8 +4,10 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from pulsea.application.usecases.client import GetClient, RegisterClient, RegisterClientCommand
-from pulsea.application.usecases.membership import PurchaseMembership, PurchaseMembershipCommand
+from pulsea.application.commands.client import RegisterClientCommand
+from pulsea.application.commands.membership import PurchaseMembershipCommand
+from pulsea.application.usecases.client import GetClient, RegisterClient
+from pulsea.application.usecases.membership import PurchaseMembership
 from pulsea.application.usecases.plan import ListPlans, SeedPlans
 from pulsea.application.usecases.visit import ListVisits, RecordVisit
 from pulsea.infrastructure.models.base import BaseORM

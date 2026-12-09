@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from pulsea.application.commands.client import RegisterClientCommand
 from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.uow import IUnitOfWork
 from pulsea.domain.entities.client import Client
@@ -7,12 +8,6 @@ from pulsea.domain.entities.membership import Membership
 from pulsea.domain.services.client import ClientService
 from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RegisterClientCommand:
-  name: str
-  phone: str
 
 
 @dataclass(frozen=True, slots=True)

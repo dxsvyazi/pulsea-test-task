@@ -1,17 +1,12 @@
 from dataclasses import dataclass
 
+from pulsea.application.commands.membership import PurchaseMembershipCommand
 from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.uow import IUnitOfWork
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.services.client import ClientService
 from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.services.plan import PlanService
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PurchaseMembershipCommand:
-  client_id: int
-  plan_id: int
 
 
 @dataclass(frozen=True, slots=True)

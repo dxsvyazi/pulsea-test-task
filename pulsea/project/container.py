@@ -9,7 +9,7 @@ from wireup import AsyncContainer, create_async_container, injectable
 from pulsea.application.ports.clock import IClock
 from pulsea.application.ports.plans import IPlansProvider
 from pulsea.application.ports.uow import IUnitOfWork
-from pulsea.application.usecases.client import GetClient, RegisterClient
+from pulsea.application.usecases.client import GetClient, GetClientByPhone, RegisterClient
 from pulsea.application.usecases.membership import PurchaseMembership
 from pulsea.application.usecases.plan import ListPlans, SeedPlans
 from pulsea.application.usecases.visit import ListVisits, RecordVisit
@@ -77,6 +77,7 @@ _INJECTABLES = (
   injectable(VisitService),
   injectable(RegisterClient),
   injectable(GetClient),
+  injectable(GetClientByPhone),
   injectable(PurchaseMembership),
   injectable(SeedPlans),
   injectable(ListPlans),

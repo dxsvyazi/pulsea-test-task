@@ -30,6 +30,7 @@ async def app(database_settings: DatabaseSettings) -> AsyncIterator[FastAPI]:
 
 async def request(app: FastAPI, method: str, path: str, *, data: dict[str, object] | None = None) -> tuple[int, Any]:
   messages: list[Message] = []
+  path, _, query = path.partition("?")
 
   async def receive() -> Message:
     return {"type": "http.request", "body": json.dumps(data).encode() if data is not None else b""}
@@ -42,7 +43,7 @@ async def request(app: FastAPI, method: str, path: str, *, data: dict[str, objec
     "method": method,
     "path": path,
     "headers": [(b"content-type", b"application/json")],
-    "query_string": b"",
+    "query_string": query.encode("ascii"),
   }
   await app(scope, receive, send)
   return messages[0]["status"], json.loads(messages[1]["body"])
@@ -61,6 +62,31 @@ async def test_register_duplicate_phone(app: FastAPI) -> None:
   client = await register_client(app)
   status, _ = await request(app, "POST", "/clients", data={"name": "Maria", "phone": client["phone"]})
   assert status == 409
+
+
+@pytest.mark.asyncio
+async def test_get_client_by_phone_includes_active_membership(app: FastAPI) -> None:
+  client = await register_client(app)
+  lookup = "/clients?phone=%2B79991234567"
+  assert await request(app, "GET", lookup) == (200, {**client, "active_membership": None})
+
+  status, membership = await request(app, "POST", f"/clients/{client['id']}/memberships", data={"plan_id": 2})
+  assert status == 201
+  assert await request(app, "GET", lookup) == (200, {**client, "active_membership": membership})
+
+
+@pytest.mark.asyncio
+async def test_get_client_by_phone_requires_an_exact_match(app: FastAPI) -> None:
+  await register_client(app)
+  assert await request(app, "GET", "/clients?phone=%2B7999123456") == (404, {"detail": "Client not found"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/clients", "/clients?phone=79991234567", "/clients?phone=%2B7%209991234567"])
+async def test_get_client_by_phone_rejects_missing_or_malformed_phone(app: FastAPI, path: str) -> None:
+  status, body = await request(app, "GET", path)
+  assert status == 422
+  assert body["detail"][0]["loc"] == ["query", "phone"]
 
 
 @pytest.mark.asyncio

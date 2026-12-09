@@ -41,3 +41,21 @@ class GetClient:
       active_membership = await self.memberships.get_active(client_id, on=self.clock().date())
 
       return ClientDetails(client=client, active_membership=active_membership)
+
+
+@dataclass(frozen=True, slots=True)
+class GetClientByPhone:
+  uow: IUnitOfWork
+  clients: ClientService
+  memberships: MembershipService
+  clock: IClock
+
+  async def execute(self, phone: str) -> ClientDetails:
+    phone_number = PhoneNumber(value=phone)
+
+    async with self.uow.begin():
+      client = await self.clients.get_by_phone(phone_number)
+      assert client.id is not None
+      active_membership = await self.memberships.get_active(client.id, on=self.clock().date())
+
+      return ClientDetails(client=client, active_membership=active_membership)

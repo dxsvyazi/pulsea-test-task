@@ -66,6 +66,9 @@ curl --fail-with-body "$BASE_URL/plans"
 curl --fail-with-body -X POST "$BASE_URL/clients" \
   -H 'Content-Type: application/json' \
   -d '{"name":"Anna","phone":"+79991234567"}'
+
+curl --fail-with-body --get "$BASE_URL/clients" \
+  --data-urlencode 'phone=+79991234567'
 ```
 
 Set `CLIENT_ID` to the `id` returned by registration. Buy the one-session
@@ -112,6 +115,7 @@ Routes are served at the root. Send JSON bodies with
 | --- | --- | --- | --- |
 | `GET /plans` | None | `200` with plans ordered by ID | |
 | `POST /clients` | `name`, `phone` | `201` with the registered client | `409` for a duplicate phone |
+| `GET /clients?phone=...` | None | `200` with client details and `active_membership` for an exact phone match | `404` for an unknown phone |
 | `GET /clients/{id}` | None | `200` with client details and `active_membership` | `404` for an unknown client |
 | `POST /clients/{id}/memberships` | `plan_id` | `201` with the purchased membership | `404` for an unknown client or plan, `409` for an existing active membership |
 | `POST /clients/{id}/visits` | None | `201` with the resulting `remaining_sessions` | `400` with `No active membership` when no membership is eligible, including for an unknown client ID |
@@ -124,6 +128,8 @@ Routes are served at the root. Send JSON bodies with
 - `phone` uses international format, such as `+79991234567`. Use a leading
   `+` followed by 2–15 ASCII digits. The first digit must be between
   `1` and `9`. Enter the number without spaces, separators, or an extension.
+  Phone lookup requires the `phone` query parameter. Encode the leading `+`
+  as `%2B` in the URL or let curl encode it with `--data-urlencode`.
 - Client path IDs and `plan_id` are positive integers up to
   `9223372036854775807`. In the request body, send `plan_id` as a JSON
   integer, such as `{"plan_id":2}`.

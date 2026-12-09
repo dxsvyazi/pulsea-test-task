@@ -1,6 +1,7 @@
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, dataclass
 from datetime import date, datetime, timedelta, timezone
 from inspect import Parameter, signature
+from typing import ClassVar
 
 import pytest
 
@@ -10,6 +11,7 @@ from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
 from pulsea.domain.entities.visit import Visit
 from pulsea.domain.errors import NoActiveMembership
+from pulsea.domain.validation import validate
 from pulsea.domain.value_objects.base import IValueObject
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber
 from pulsea.domain.value_objects.membership import RemainingSessions
@@ -21,6 +23,37 @@ from pulsea.shared.exceptions import ValidationException
 def test_base_entity_identity_is_keyword_only() -> None:
   with pytest.raises(TypeError):
     BaseEntity(1)
+
+
+def test_base_entity_applies_field_validator_results() -> None:
+  @dataclass(frozen=True, kw_only=True)
+  class LabeledEntity(BaseEntity[int]):
+    label: str
+
+    @validate("label")
+    @classmethod
+    def normalize_label(cls, value: str) -> str:
+      return value.strip()
+
+  assert LabeledEntity(id=1, label="  Member  ").label == "Member"
+
+
+def test_base_entity_binds_inherited_field_validators_to_the_subclass() -> None:
+  @dataclass(frozen=True, kw_only=True)
+  class LabeledEntity(BaseEntity[int]):
+    label: str
+    prefix: ClassVar[str] = "base: "
+
+    @validate("label")
+    @classmethod
+    def prefix_label(cls, value: str) -> str:
+      return cls.prefix + value
+
+  class SpecialEntity(LabeledEntity):
+    prefix = "special: "
+
+  assert LabeledEntity(id=1, label="Member").label == "base: Member"
+  assert SpecialEntity(id=1, label="Member").label == "special: Member"
 
 
 def test_base_entity_validates_inherited_value_object_fields() -> None:

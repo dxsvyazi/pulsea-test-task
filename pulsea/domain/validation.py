@@ -1,4 +1,16 @@
+from collections.abc import Callable
+
 from pulsea.shared.exceptions import ValidationException
+
+
+def validate[Validator: classmethod](field: str) -> Callable[[Validator], Validator]:
+  """Mark a class method whose return value replaces a field during entity initialization."""
+
+  def decorate(method: Validator) -> Validator:
+    setattr(method, "_entity_validation_field", field)
+    return method
+
+  return decorate
 
 
 def validate_int(value: int, *, minimum: int, maximum: int, field: str) -> None:

@@ -45,7 +45,7 @@ class Membership(BaseEntity[int | None]):
 
   @classmethod
   def purchase(cls, *, client_id: int, plan: Plan, purchase_date: date, id: int | None = None) -> Self:
-    _require_calendar_date(purchase_date, field="Purchase date")
+    purchase_date = cls.validate_purchase_date(purchase_date)
 
     return cls(
       id=id,

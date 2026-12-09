@@ -1,6 +1,8 @@
+from abc import ABC
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, get_type_hints
+from functools import partial
+from typing import Any, Generic, Protocol, TypeGuard, get_type_hints
 
 from typing_extensions import Sentinel
 
@@ -9,6 +11,26 @@ from pulsea.domain.value_objects.base import IValueObject
 from pulsea.shared.descriptors import cached_classproperty
 
 _unset: Any = Sentinel("_unset")
+_skip_bases: tuple[Any, ...] = (object, Generic, ABC, Protocol)
+
+
+def is_value_object(object: Any) -> TypeGuard[type[IValueObject[Any]]]:
+  return isinstance(object, type) and issubclass(object, IValueObject)
+
+
+def is_validate_decorator(callable: Callable) -> bool:
+  return isinstance(callable, classmethod) and get_validate_field(callable) is not None
+
+
+def get_validate_field(callable: Any) -> str | None:
+  return getattr(callable, "_entity_validation_field", None)
+
+
+def get_validate_entry(method: Callable, cls: Any) -> tuple[str, Callable]:
+  if (field := get_validate_field(method)) is None:
+    raise ValueError("Invalid method for a validate entry")
+
+  return field, getattr(cls, method.__name__)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -17,6 +39,9 @@ class BaseEntity[T]:
 
   def __post_init__(self) -> None:
     self.validate_types()
+    self.validate()
+
+  def validate(self) -> None:
     for field, validator in self._field_validators:
       self._set(field, validator(getattr(self, field)))
 
@@ -27,23 +52,20 @@ class BaseEntity[T]:
 
   @cached_classproperty
   def value_objects(cls) -> dict[str, type[IValueObject[Any]]]:
-    return {
-      key: annotation
-      for key, annotation in get_type_hints(cls).items()
-      if isinstance(annotation, type) and issubclass(annotation, IValueObject)
-    }
+    return {key: annotation for key, annotation in get_type_hints(cls).items() if is_value_object(annotation)}
 
   @cached_classproperty
   def _field_validators(cls) -> tuple[tuple[str, Callable[[Any], Any]], ...]:
-    attributes = {}
-    for base in reversed(cls.__mro__):
+    attributes: dict[str, Any] = {}
+    mro: tuple[Any, ...] = getattr(cls, "__mro__", ())
+
+    for base in reversed(mro):
+      if base in _skip_bases:
+        continue
+
       attributes.update(vars(base))
 
-    return tuple(
-      (field, getattr(cls, name))
-      for name, method in attributes.items()
-      if isinstance(method, classmethod) and (field := getattr(method, "_entity_validation_field", None)) is not None
-    )
+    return tuple(map(partial(get_validate_entry, cls=cls), filter(is_validate_decorator, attributes.values())))
 
   def _set(self, key: str, value: Any) -> None:
     if (expected := self.value_objects.get(key)) is not None:

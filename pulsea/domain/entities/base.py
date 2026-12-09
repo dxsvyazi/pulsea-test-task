@@ -42,7 +42,7 @@ class BaseEntity[T]:
     self.validate()
 
   def validate(self) -> None:
-    for field, validator in self._field_validators:
+    for field, validator in self._field_validators.items():
       self._set(field, validator(getattr(self, field)))
 
   def validate_types(self) -> None:
@@ -55,7 +55,7 @@ class BaseEntity[T]:
     return {key: annotation for key, annotation in get_type_hints(cls).items() if is_value_object(annotation)}
 
   @cached_classproperty
-  def _field_validators(cls) -> tuple[tuple[str, Callable[[Any], Any]], ...]:
+  def _field_validators(cls) -> dict[str, Callable[[Any], Any]]:
     attributes: dict[str, Any] = {}
     mro: tuple[Any, ...] = getattr(cls, "__mro__", ())
 
@@ -65,7 +65,7 @@ class BaseEntity[T]:
 
       attributes.update(vars(base))
 
-    return tuple(map(partial(get_validate_entry, cls=cls), filter(is_validate_decorator, attributes.values())))
+    return dict(map(partial(get_validate_entry, cls=cls), filter(is_validate_decorator, attributes.values())))
 
   def _set(self, key: str, value: Any) -> None:
     if (expected := self.value_objects.get(key)) is not None:
@@ -73,5 +73,8 @@ class BaseEntity[T]:
         value = expected(value=value)
 
       require_type(value, expected)
+
+    if (validator := self._field_validators.get(key)) is not None:
+      value = validator(value)
 
     object.__setattr__(self, key, value)

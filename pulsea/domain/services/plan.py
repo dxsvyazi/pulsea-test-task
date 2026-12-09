@@ -14,6 +14,7 @@ class PlanService:
 
   async def get(self, plan_id: int) -> Plan:
     plan = await self.repository.get(plan_id)
+
     if plan is None:
       raise PlanNotFound
 

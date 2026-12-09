@@ -20,6 +20,7 @@ class ClientService:
 
   async def get(self, client_id: int) -> Client:
     client = await self.repository.get(client_id)
+
     if client is None:
       raise ClientNotFound
 

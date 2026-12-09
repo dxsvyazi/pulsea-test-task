@@ -93,7 +93,7 @@ values.
 | POST | `/clients` | Accept `name` and `phone`. Return 201 for creation or 409 for a duplicate phone. |
 | GET | `/clients/{id}` | Return 200 with the client and their active membership or `null`. Return 404 for an unknown client. |
 | POST | `/clients/{id}/memberships` | Accept `plan_id`. Return 201 for purchase, 404 for an unknown client or plan, or 409 if the client already has an active membership. |
-| POST | `/clients/{id}/visits` | Return 201 with the remaining session count after recording a visit, or 400 with `Нет активного абонемента` when there is no active membership. |
+| POST | `/clients/{id}/visits` | Return 201 with the remaining session count after recording a visit, or 400 with `No active membership` when there is no active membership. |
 | GET | `/clients/{id}/visits` | Return 200 with the client's visit history, newest first. |
 
 `GET /clients?phone=...` is optional. Document the response fields and accepted

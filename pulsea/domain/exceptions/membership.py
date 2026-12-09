@@ -6,4 +6,4 @@ class ActiveMembershipExists(StaticException):
 
 
 class NoActiveMembership(StaticException):
-  message = "The membership cannot be used on the requested date."
+  message = "No active membership"

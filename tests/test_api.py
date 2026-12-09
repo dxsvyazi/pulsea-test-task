@@ -110,7 +110,7 @@ async def test_visit_exhaustion_and_unlimited_history(app: FastAPI, database_set
   status, limited = await request(app, "POST", purchases, data={"plan_id": 1})
   assert status == 201
   assert await request(app, "POST", visits) == (201, {"remaining_sessions": 0})
-  assert await request(app, "POST", visits) == (400, {"detail": "Нет активного абонемента"})
+  assert await request(app, "POST", visits) == (400, {"detail": "No active membership"})
   assert (await request(app, "GET", path))[1]["active_membership"] is None
 
   status, unlimited = await request(app, "POST", purchases, data={"plan_id": 3})

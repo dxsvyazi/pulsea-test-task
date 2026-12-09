@@ -24,5 +24,6 @@ class MembershipService:
 
   async def consume_session(self, membership: Membership, *, on: date) -> None:
     membership.consume_session(on=on)
+
     if membership.remaining_sessions.value is not None:
       await self.repository.update_remaining_sessions(membership)

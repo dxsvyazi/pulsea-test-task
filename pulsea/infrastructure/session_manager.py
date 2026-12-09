@@ -65,7 +65,6 @@ class SessionManager:
     async with self.session_maker() as session:
       async with session.begin():
         if write:
-          # Acquire SQLite's write lock before reading any state the write depends on.
           await session.execute(text("BEGIN IMMEDIATE"))
 
         token = self._context.set(_SessionScope(session=session, owner=owner))

@@ -20,11 +20,13 @@ class RecordVisit:
       checked_in_at = self.clock()
       on = checked_in_at.date()
       membership = await self.memberships.get_active(client_id, on=on)
+
       if membership is None or membership.id is None:
         raise NoActiveMembership
 
       await self.memberships.consume_session(membership, on=on)
       await self.visits.record(Visit(membership_id=membership.id, checked_in_at=checked_in_at))
+
       return membership.remaining_sessions.value
 
 

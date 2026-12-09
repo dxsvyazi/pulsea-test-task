@@ -25,6 +25,7 @@ class PurchaseMembership:
   async def execute(self, command: PurchaseMembershipCommand) -> Membership:
     async with self.uow.begin(write=True):
       await self.clients.get(command.client_id)
+
       plan = await self.plans.get(command.plan_id)
       membership = Membership.purchase(client_id=command.client_id, plan=plan, purchase_date=self.clock().date())
 

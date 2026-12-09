@@ -13,6 +13,7 @@ from pulsea.shared.exceptions import ValidationException
 def _require_calendar_date(value: object, *, field: str) -> date:
   if not isinstance(value, date) or isinstance(value, datetime):
     raise ValidationException(f"{field} must be a calendar date")
+
   return value
 
 

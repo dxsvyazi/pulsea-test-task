@@ -83,6 +83,50 @@ def test_visit_rejects_check_in_without_a_timezone() -> None:
 
 
 @pytest.mark.parametrize(
+  ("purchase_date", "last_valid_date"),
+  [
+    (datetime(2026, 12, 9, tzinfo=timezone.utc), date(2026, 12, 16)),
+    (date(2026, 12, 9), datetime(2026, 12, 16, tzinfo=timezone.utc)),
+  ],
+)
+def test_membership_requires_calendar_dates(purchase_date: date, last_valid_date: date) -> None:
+  with pytest.raises(ValidationException):
+    Membership(
+      client_id=1,
+      plan_id=1,
+      purchase_date=purchase_date,
+      last_valid_date=last_valid_date,
+      remaining_sessions=RemainingSessions(value=1),
+    )
+
+
+def test_membership_purchase_requires_a_calendar_date() -> None:
+  plan = Plan(
+    id=1,
+    name=PlanName(value="Разовое"),
+    session_allowance=SessionAllowance(value=1),
+    duration_days=PlanDuration(value=7),
+    price_rubles=PlanPrice(value=1000),
+  )
+
+  with pytest.raises(ValidationException):
+    Membership.purchase(client_id=1, plan=plan, purchase_date="2026-12-09")
+
+
+def test_membership_eligibility_requires_a_calendar_date() -> None:
+  membership = Membership(
+    client_id=1,
+    plan_id=1,
+    purchase_date=date(2026, 12, 9),
+    last_valid_date=date(2026, 12, 16),
+    remaining_sessions=RemainingSessions(value=1),
+  )
+
+  with pytest.raises(ValidationException):
+    membership.is_active(on=datetime(2026, 12, 9, tzinfo=timezone.utc))
+
+
+@pytest.mark.parametrize(
   ("on", "active"),
   [
     (date(2026, 12, 8), False),

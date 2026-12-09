@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Self
 
 from pulsea.domain.entities.base import BaseEntity
@@ -7,6 +7,11 @@ from pulsea.domain.entities.plan import Plan
 from pulsea.domain.errors import NoActiveMembership
 from pulsea.domain.value_objects.membership import RemainingSessions
 from pulsea.shared.exceptions import ValidationException
+
+
+def _require_calendar_date(value: object, *, field: str) -> None:
+  if not isinstance(value, date) or isinstance(value, datetime):
+    raise ValidationException(f"{field} must be a calendar date")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -22,12 +27,16 @@ class Membership(BaseEntity[int | None]):
 
   def __post_init__(self) -> None:
     super().__post_init__()
+    _require_calendar_date(self.purchase_date, field="Purchase date")
+    _require_calendar_date(self.last_valid_date, field="Last valid date")
 
     if self.last_valid_date < self.purchase_date:
       raise ValidationException("Last valid date cannot precede purchase date")
 
   @classmethod
   def purchase(cls, *, client_id: int, plan: Plan, purchase_date: date, id: int | None = None) -> Self:
+    _require_calendar_date(purchase_date, field="Purchase date")
+
     return cls(
       id=id,
       client_id=client_id,
@@ -38,6 +47,8 @@ class Membership(BaseEntity[int | None]):
     )
 
   def is_active(self, *, on: date) -> bool:
+    _require_calendar_date(on, field="Eligibility date")
+
     return self.purchase_date <= on <= self.last_valid_date and self.remaining_sessions > 0
 
   def consume_session(self, *, on: date) -> Self:

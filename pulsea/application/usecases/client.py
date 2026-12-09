@@ -1,0 +1,51 @@
+from dataclasses import dataclass
+
+from pulsea.application.errors import ClientNotFound
+from pulsea.application.ports.clock import Clock
+from pulsea.application.ports.uow import IUnitOfWork
+from pulsea.domain.entities.client import Client
+from pulsea.domain.entities.membership import Membership
+from pulsea.domain.services.client import ClientService
+from pulsea.domain.services.membership import MembershipService
+from pulsea.domain.value_objects.client import ClientName, PhoneNumber
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RegisterClientCommand:
+  name: str
+  phone: str
+
+
+@dataclass(frozen=True, slots=True)
+class ClientDetails:
+  client: Client
+  active_membership: Membership | None
+
+
+@dataclass(frozen=True, slots=True)
+class RegisterClient:
+  uow: IUnitOfWork
+  clients: ClientService
+
+  async def execute(self, command: RegisterClientCommand) -> Client:
+    client = Client(name=ClientName(value=command.name), phone=PhoneNumber(value=command.phone))
+
+    async with self.uow.begin(write=True):
+      return await self.clients.register(client)
+
+
+@dataclass(frozen=True, slots=True)
+class GetClient:
+  uow: IUnitOfWork
+  clients: ClientService
+  memberships: MembershipService
+  clock: Clock
+
+  async def execute(self, client_id: int) -> ClientDetails:
+    async with self.uow.begin():
+      client = await self.clients.get(client_id)
+      if client is None:
+        raise ClientNotFound
+
+      active_membership = await self.memberships.get_active(client_id, on=self.clock().date())
+      return ClientDetails(client=client, active_membership=active_membership)

@@ -16,3 +16,6 @@ class ClientService:
       raise DuplicatePhoneNumber
 
     return registered
+
+  async def get(self, client_id: int) -> Client | None:
+    return await self.repository.get(client_id)

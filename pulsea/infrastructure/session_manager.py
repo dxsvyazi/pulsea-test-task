@@ -5,6 +5,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Literal, overload
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from pulsea.infrastructure.exceptions import (
@@ -52,7 +53,7 @@ class SessionManager:
     return scope.session
 
   @asynccontextmanager
-  async def begin(self) -> AsyncGenerator[AsyncSession]:
+  async def begin(self, *, write: bool = False) -> AsyncGenerator[AsyncSession]:
     """Commit on success; roll back on failure. Nested scopes are rejected."""
 
     if self.get_session(False) is not None:
@@ -63,6 +64,10 @@ class SessionManager:
 
     async with self.session_maker() as session:
       async with session.begin():
+        if write:
+          # Acquire SQLite's write lock before reading any state the write depends on.
+          await session.execute(text("BEGIN IMMEDIATE"))
+
         token = self._context.set(_SessionScope(session=session, owner=owner))
 
         try:

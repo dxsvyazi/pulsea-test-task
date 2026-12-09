@@ -10,7 +10,11 @@ from pulsea.domain.entities.client import Client
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.errors import DuplicatePhoneNumber
+from pulsea.domain.errors import ActiveMembershipExists, DuplicatePhoneNumber
+from pulsea.domain.services.client import ClientService
+from pulsea.domain.services.membership import MembershipService
+from pulsea.domain.services.plan import PlanService
+from pulsea.domain.services.visit import VisitService
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber
 from pulsea.domain.value_objects.plan import PlanDuration, PlanName, PlanPrice, SessionAllowance
 from pulsea.infrastructure.models.base import BaseORM
@@ -52,19 +56,22 @@ def make_client(name: str, phone: str) -> Client:
 @pytest.mark.asyncio
 async def test_client_phone_conflict_preserves_the_original_client(uow: SqlAlchemyUnitOfWork) -> None:
   clients = ClientRepository(uow.session_manager)
+  service = ClientService(clients)
   new_client = make_client("Anna", "+79991234567")
+  duplicate = make_client("Maria", "+79991234567")
 
   async with uow.begin():
-    client = await clients.add(new_client)
+    client = await service.register(new_client)
 
   assert new_client.id is None
   assert client.id is not None and client.id > 0
 
   with pytest.raises(DuplicatePhoneNumber):
     async with uow.begin():
-      await clients.add(make_client("Maria", "+79991234567"))
+      await service.register(duplicate)
 
   async with uow.begin():
+    assert await clients.add(duplicate) is None
     assert await clients.get(client.id) == client
     assert await clients.get_by_phone(new_client.phone) == client
     assert await clients.get(client.id + 1) is None
@@ -74,18 +81,49 @@ async def test_client_phone_conflict_preserves_the_original_client(uow: SqlAlche
 @pytest.mark.asyncio
 async def test_plan_seeding_preserves_existing_terms_and_lists_stable_ids(uow: SqlAlchemyUnitOfWork) -> None:
   plans = PlanRepository(uow.session_manager)
+  service = PlanService(plans)
   limited = make_plan(1, 1)
   unlimited = make_plan(3, None)
 
   async with uow.begin():
-    await plans.seed([unlimited, limited])
+    await service.seed(unlimited)
+    await service.seed(limited)
   async with uow.begin():
-    await plans.seed([make_plan(3, None, price=9000), limited])
+    await service.seed(make_plan(3, None, price=9000))
+    await service.seed(limited)
 
   async with uow.begin():
     assert await plans.get(3) == unlimited
     assert await plans.get(2) is None
     assert await plans.list_all() == [limited, unlimited]
+
+
+@pytest.mark.asyncio
+async def test_membership_purchase_requires_no_active_membership(uow: SqlAlchemyUnitOfWork) -> None:
+  clients = ClientService(ClientRepository(uow.session_manager))
+  plans = PlanService(PlanRepository(uow.session_manager))
+  memberships = MembershipRepository(uow.session_manager)
+  service = MembershipService(memberships)
+  plan = make_plan(1, 1)
+
+  async with uow.begin():
+    client = await clients.register(make_client("Anna", "+79991234567"))
+    assert client.id is not None
+    await plans.seed(plan)
+    purchase = Membership.purchase(client_id=client.id, plan=plan, purchase_date=date(2026, 12, 9))
+    original = await service.purchase(purchase)
+
+  last_valid_day = date(2026, 12, 16)
+  with pytest.raises(ActiveMembershipExists):
+    async with uow.begin():
+      await service.purchase(Membership.purchase(client_id=client.id, plan=plan, purchase_date=last_valid_day))
+
+  async with uow.begin():
+    assert await memberships.get_active(client.id, on=last_valid_day) == original
+    next_day = date(2026, 12, 17)
+    renewal = await service.purchase(Membership.purchase(client_id=client.id, plan=plan, purchase_date=next_day))
+    assert renewal.id != original.id
+    assert await memberships.get_active(client.id, on=next_day) == renewal
 
 
 @pytest.mark.asyncio
@@ -160,6 +198,7 @@ async def test_visit_history_spans_client_memberships_in_utc_order(uow: SqlAlche
   plans = PlanRepository(uow.session_manager)
   memberships = MembershipRepository(uow.session_manager)
   visits = VisitRepository(uow.session_manager)
+  service = VisitService(visits)
   plan = make_plan(3, None)
   local_timezone = timezone(timedelta(hours=7))
 
@@ -182,7 +221,7 @@ async def test_visit_history_spans_client_memberships_in_utc_order(uow: SqlAlche
       Visit(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 8, tzinfo=timezone.utc))
     )
     local_visit = Visit(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 14, tzinfo=local_timezone))
-    earlier = await visits.add(local_visit)
+    earlier = await service.record(local_visit)
     oldest = await visits.add(
       Visit(membership_id=previous.id, checked_in_at=datetime(2026, 12, 8, tzinfo=timezone.utc))
     )

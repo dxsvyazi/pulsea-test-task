@@ -2,7 +2,6 @@ from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from pulsea.domain.entities.client import Client
-from pulsea.domain.errors import DuplicatePhoneNumber
 from pulsea.domain.ports.repositories.client import IClientRepository
 from pulsea.domain.value_objects.client import PhoneNumber
 from pulsea.infrastructure.mappers.client import domain_to_orm, orm_to_domain
@@ -11,7 +10,7 @@ from pulsea.infrastructure.repositories.base import SessionRepository
 
 
 class ClientRepository(SessionRepository, IClientRepository):
-  async def add(self, client: Client) -> Client:
+  async def add(self, client: Client) -> Client | None:
     stmt = (
       insert(ClientORM)
       .values(domain_to_orm(client, generate_id=True).dump())
@@ -19,10 +18,9 @@ class ClientRepository(SessionRepository, IClientRepository):
       .returning(ClientORM)
     )
 
-    if (row := await self.session.scalar(stmt)) is None:
-      raise DuplicatePhoneNumber
+    row = await self.session.scalar(stmt)
 
-    return orm_to_domain(row)
+    return row and orm_to_domain(row)
 
   async def get(self, client_id: int) -> Client | None:
     row = await self.session.get(ClientORM, client_id)

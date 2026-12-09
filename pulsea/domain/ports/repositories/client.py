@@ -6,8 +6,8 @@ from pulsea.domain.value_objects.client import PhoneNumber
 
 class IClientRepository(ABC):
   @abstractmethod
-  async def add(self, client: Client) -> Client:
-    """Register a client and return it with its generated ID, or raise DuplicatePhoneNumber."""
+  async def add(self, client: Client) -> Client | None:
+    """Insert a client and return it with its generated ID, or None on a phone conflict."""
     ...
 
   @abstractmethod

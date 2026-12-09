@@ -16,8 +16,7 @@ class ClientRepository(SessionRepository, IClientRepository):
     statement = (
       insert(ClientORM).values(values).on_conflict_do_nothing(index_elements=[ClientORM.phone]).returning(ClientORM)
     )
-    result = await self.session.scalars(statement)
-    if (row := result.one_or_none()) is None:
+    if (row := await self.session.scalar(statement)) is None:
       raise DuplicatePhoneNumber
     return orm_to_domain(row)
 
@@ -26,6 +25,5 @@ class ClientRepository(SessionRepository, IClientRepository):
     return row and orm_to_domain(row)
 
   async def get_by_phone(self, phone: PhoneNumber) -> Client | None:
-    result = await self.session.scalars(select(ClientORM).where(ClientORM.phone == phone.value))
-    row = result.one_or_none()
+    row = await self.session.scalar(select(ClientORM).where(ClientORM.phone == phone.value))
     return row and orm_to_domain(row)

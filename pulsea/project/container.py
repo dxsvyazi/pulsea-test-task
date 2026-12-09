@@ -3,7 +3,9 @@ from datetime import datetime
 from functools import partial
 from zoneinfo import ZoneInfo
 
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import AsyncAdaptedQueuePool
 from wireup import AsyncContainer, create_async_container, injectable
 
 from pulsea.application.ports.clock import IClock
@@ -34,9 +36,15 @@ from pulsea.project.configs.service import ServiceSettings
 
 @injectable(lifetime="singleton")
 async def database_engine(settings: DatabaseSettings) -> AsyncIterator[AsyncEngine]:
-  engine = create_async_engine(
-    settings.pulsea_database_url.get_secret_value(), pool_pre_ping=True, hide_parameters=True
-  )
+  url = make_url(settings.pulsea_database_url.get_secret_value())
+  in_memory = url.database in (None, "", ":memory:") or url.query.get("mode") == "memory"
+  if url.get_backend_name() == "sqlite" and in_memory:
+    # Each transaction needs exclusive use of the connection that holds the in-memory database.
+    engine = create_async_engine(
+      url, poolclass=AsyncAdaptedQueuePool, pool_size=1, max_overflow=0, pool_pre_ping=True, hide_parameters=True
+    )
+  else:
+    engine = create_async_engine(url, pool_pre_ping=True, hide_parameters=True)
 
   try:
     yield engine

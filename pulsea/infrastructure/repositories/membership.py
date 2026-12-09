@@ -1,6 +1,7 @@
 from datetime import date
 
-from sqlalchemy import or_, select
+from sqlalchemy import ColumnElement, and_, literal, or_, select
+from sqlalchemy.dialects.sqlite import insert
 
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.exceptions.membership import NoActiveMembership
@@ -8,6 +9,15 @@ from pulsea.domain.ports.repositories.membership import IMembershipRepository
 from pulsea.infrastructure.mappers.membership import domain_to_orm, orm_to_domain
 from pulsea.infrastructure.models.membership import MembershipORM
 from pulsea.infrastructure.repositories.base import SessionRepository
+
+
+def _active_during(client_id: int, starts_on: date, ends_on: date) -> ColumnElement[bool]:
+  return and_(
+    MembershipORM.client_id == client_id,
+    MembershipORM.purchase_date <= ends_on,
+    MembershipORM.last_valid_date >= starts_on,
+    or_(MembershipORM.remaining_sessions.is_(None), MembershipORM.remaining_sessions > 0),
+  )
 
 
 class MembershipRepository(SessionRepository, IMembershipRepository):
@@ -19,15 +29,25 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
 
     return orm_to_domain(row)
 
+  async def add_if_no_active(self, membership: Membership) -> Membership | None:
+    values = domain_to_orm(membership, generate_id=True).dump()
+    del values["id"]
+
+    active = (
+      select(MembershipORM.id)
+      .where(_active_during(membership.client_id, membership.purchase_date, membership.last_valid_date))
+      .exists()
+    )
+    candidate = select(*(literal(value) for value in values.values())).where(~active)
+    stmt = insert(MembershipORM).from_select(list(values), candidate).returning(MembershipORM)
+
+    row = await self.session.scalar(stmt)
+    return row and orm_to_domain(row)
+
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
     stmt = (
       select(MembershipORM)
-      .where(
-        MembershipORM.client_id == client_id,
-        MembershipORM.purchase_date <= on,
-        MembershipORM.last_valid_date >= on,
-        or_(MembershipORM.remaining_sessions.is_(None), MembershipORM.remaining_sessions > 0),
-      )
+      .where(_active_during(client_id, on, on))
       .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
       .limit(1)
     )

@@ -10,9 +10,10 @@ from pulsea.shared.exceptions import ValidationException
 
 
 @dataclass(frozen=True, kw_only=True)
-class Membership(BaseEntity[int]):
+class Membership(BaseEntity[int | None]):
   __hash__: Any = None
 
+  id: int | None = None
   client_id: int
   plan_id: int
   purchase_date: date
@@ -26,7 +27,7 @@ class Membership(BaseEntity[int]):
       raise ValidationException("Last valid date cannot precede purchase date")
 
   @classmethod
-  def purchase(cls, *, id: int, client_id: int, plan: Plan, purchase_date: date) -> Self:
+  def purchase(cls, *, client_id: int, plan: Plan, purchase_date: date, id: int | None = None) -> Self:
     return cls(
       id=id,
       client_id=client_id,

@@ -13,7 +13,7 @@ from pulsea.infrastructure.repositories.base import SessionRepository
 class PlanRepository(SessionRepository, IPlanRepository):
   async def get(self, plan_id: int) -> Plan | None:
     row = await self.session.get(PlanORM, plan_id)
-    return orm_to_domain(row) if row is not None else None
+    return row and orm_to_domain(row)
 
   async def list_all(self) -> list[Plan]:
     rows = await self.session.scalars(select(PlanORM).order_by(PlanORM.id))

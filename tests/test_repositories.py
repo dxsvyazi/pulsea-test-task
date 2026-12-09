@@ -5,8 +5,10 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from pulsea.domain.entities.client import Client
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
+from pulsea.domain.entities.visit import Visit
 from pulsea.domain.errors import DuplicatePhoneNumber
 from pulsea.domain.value_objects.client import ClientName, PhoneNumber
 from pulsea.domain.value_objects.plan import PlanDuration, PlanName, PlanPrice, SessionAllowance
@@ -41,21 +43,28 @@ def make_plan(id: int, sessions: int | None, *, price: int = 1000) -> Plan:
   )
 
 
+def make_client(name: str, phone: str) -> Client:
+  return Client(name=ClientName(value=name), phone=PhoneNumber(value=phone))
+
+
 @pytest.mark.asyncio
 async def test_client_phone_conflict_preserves_the_original_client(uow: SqlAlchemyUnitOfWork) -> None:
   clients = ClientRepository(uow.session_manager)
-  phone = PhoneNumber(value="+79991234567")
+  new_client = make_client("Anna", "+79991234567")
 
   async with uow.begin():
-    client = await clients.add(name=ClientName(value="Anna"), phone=phone)
+    client = await clients.add(new_client)
+
+  assert new_client.id is None
+  assert client.id is not None and client.id > 0
 
   with pytest.raises(DuplicatePhoneNumber):
     async with uow.begin():
-      await clients.add(name=ClientName(value="Maria"), phone=phone)
+      await clients.add(make_client("Maria", "+79991234567"))
 
   async with uow.begin():
     assert await clients.get(client.id) == client
-    assert await clients.get_by_phone(phone) == client
+    assert await clients.get_by_phone(new_client.phone) == client
     assert await clients.get(client.id + 1) is None
     assert await clients.get_by_phone(PhoneNumber(value="+79991234568")) is None
 
@@ -87,11 +96,14 @@ async def test_membership_lookup_respects_dates_and_persisted_session_balance(uo
   last_valid_date = date(2026, 12, 16)
 
   async with uow.begin():
-    client = await clients.add(name=ClientName(value="Anna"), phone=PhoneNumber(value="+79991234567"))
+    client = await clients.add(make_client("Anna", "+79991234567"))
+    assert client.id is not None
     await plans.seed([plan])
-    membership = await memberships.add(
-      Membership.purchase(id=0, client_id=client.id, plan=plan, purchase_date=purchase_date)
-    )
+    purchase = Membership.purchase(client_id=client.id, plan=plan, purchase_date=purchase_date)
+    membership = await memberships.add(purchase)
+
+  assert purchase.id is None
+  assert membership.id is not None and membership.id > 0
 
   async with uow.begin():
     assert await memberships.get_active(client.id, on=date(2026, 12, 8)) is None
@@ -99,7 +111,7 @@ async def test_membership_lookup_respects_dates_and_persisted_session_balance(uo
     assert await memberships.get_active(client.id + 1, on=last_valid_date) is None
     active = await memberships.get_active(client.id, on=last_valid_date)
     assert active is not None
-    assert active.id == membership.id > 0
+    assert active.id == membership.id
     assert active.remaining_sessions.value == 1
     active.consume_session(on=last_valid_date)
     await memberships.update_remaining_sessions(active)
@@ -118,23 +130,33 @@ async def test_visit_history_spans_client_memberships_in_utc_order(uow: SqlAlche
   local_timezone = timezone(timedelta(hours=7))
 
   async with uow.begin():
-    client = await clients.add(name=ClientName(value="Anna"), phone=PhoneNumber(value="+79991234567"))
-    other_client = await clients.add(name=ClientName(value="Maria"), phone=PhoneNumber(value="+79991234568"))
+    client = await clients.add(make_client("Anna", "+79991234567"))
+    other_client = await clients.add(make_client("Maria", "+79991234568"))
+    assert client.id is not None and other_client.id is not None
     await plans.seed([plan])
     previous = await memberships.add(
-      Membership.purchase(id=0, client_id=client.id, plan=plan, purchase_date=date(2026, 12, 1))
+      Membership.purchase(client_id=client.id, plan=plan, purchase_date=date(2026, 12, 1))
     )
     current = await memberships.add(
-      Membership.purchase(id=0, client_id=client.id, plan=plan, purchase_date=date(2026, 12, 9))
+      Membership.purchase(client_id=client.id, plan=plan, purchase_date=date(2026, 12, 9))
     )
     other = await memberships.add(
-      Membership.purchase(id=0, client_id=other_client.id, plan=plan, purchase_date=date(2026, 12, 9))
+      Membership.purchase(client_id=other_client.id, plan=plan, purchase_date=date(2026, 12, 9))
     )
-    newest = await visits.add(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 8, tzinfo=timezone.utc))
-    earlier = await visits.add(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 14, tzinfo=local_timezone))
-    oldest = await visits.add(membership_id=previous.id, checked_in_at=datetime(2026, 12, 8, tzinfo=timezone.utc))
-    same_time = await visits.add(membership_id=current.id, checked_in_at=newest.checked_in_at)
-    await visits.add(membership_id=other.id, checked_in_at=newest.checked_in_at)
+    assert previous.id is not None and current.id is not None and other.id is not None
+    newest = await visits.add(
+      Visit(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 8, tzinfo=timezone.utc))
+    )
+    local_visit = Visit(membership_id=current.id, checked_in_at=datetime(2026, 12, 9, 14, tzinfo=local_timezone))
+    earlier = await visits.add(local_visit)
+    oldest = await visits.add(
+      Visit(membership_id=previous.id, checked_in_at=datetime(2026, 12, 8, tzinfo=timezone.utc))
+    )
+    same_time = await visits.add(Visit(membership_id=current.id, checked_in_at=newest.checked_in_at))
+    await visits.add(Visit(membership_id=other.id, checked_in_at=newest.checked_in_at))
+
+  assert local_visit.id is None
+  assert earlier.id is not None and earlier.id > 0
 
   async with uow.begin():
     assert await visits.list_for_client(client.id) == [same_time, newest, earlier, oldest]
@@ -154,17 +176,18 @@ async def test_rolling_back_a_check_in_restores_the_session_and_removes_the_visi
   today = check_in.date()
 
   async with uow.begin():
-    client = await clients.add(name=ClientName(value="Anna"), phone=PhoneNumber(value="+79991234567"))
+    client = await clients.add(make_client("Anna", "+79991234567"))
+    assert client.id is not None
     await plans.seed([plan])
-    await memberships.add(Membership.purchase(id=0, client_id=client.id, plan=plan, purchase_date=today))
+    await memberships.add(Membership.purchase(client_id=client.id, plan=plan, purchase_date=today))
 
   with pytest.raises(RuntimeError, match="cancel check-in"):
     async with uow.begin():
       active = await memberships.get_active(client.id, on=today)
-      assert active is not None
+      assert active is not None and active.id is not None
       active.consume_session(on=today)
       await memberships.update_remaining_sessions(active)
-      await visits.add(membership_id=active.id, checked_in_at=check_in)
+      await visits.add(Visit(membership_id=active.id, checked_in_at=check_in))
       raise RuntimeError("cancel check-in")
 
   async with uow.begin():

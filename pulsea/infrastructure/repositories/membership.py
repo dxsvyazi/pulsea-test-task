@@ -31,6 +31,6 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
     return None
 
   async def update_remaining_sessions(self, membership: Membership) -> None:
-    if (row := await self.session.get(MembershipORM, membership.id)) is None:
+    if membership.id is None or (row := await self.session.get(MembershipORM, membership.id)) is None:
       raise NoActiveMembership
     row.remaining_sessions = membership.remaining_sessions.value

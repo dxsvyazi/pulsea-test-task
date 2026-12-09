@@ -1,18 +1,18 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from datetime import date, datetime
+from datetime import date
 
 from pulsea.domain.entities.client import Client
 from pulsea.domain.entities.membership import Membership
 from pulsea.domain.entities.plan import Plan
 from pulsea.domain.entities.visit import Visit
-from pulsea.domain.value_objects.client import ClientName, PhoneNumber
+from pulsea.domain.value_objects.client import PhoneNumber
 
 
 class IClientRepository(ABC):
   @abstractmethod
-  async def add(self, *, name: ClientName, phone: PhoneNumber) -> Client:
-    """Register a client or raise DuplicatePhoneNumber."""
+  async def add(self, client: Client) -> Client:
+    """Register a client and return it with its generated ID, or raise DuplicatePhoneNumber."""
     ...
 
   @abstractmethod
@@ -50,8 +50,8 @@ class IMembershipRepository(ABC):
 
 class IVisitRepository(ABC):
   @abstractmethod
-  async def add(self, *, membership_id: int, checked_in_at: datetime) -> Visit:
-    """Record a visit using a timezone-aware check-in timestamp."""
+  async def add(self, visit: Visit) -> Visit:
+    """Record a visit with a timezone-aware timestamp and return it with its generated ID."""
     ...
 
   @abstractmethod

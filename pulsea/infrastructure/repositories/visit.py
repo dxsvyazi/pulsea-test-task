@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from sqlalchemy import select
 
 from pulsea.domain.entities.visit import Visit
@@ -11,8 +9,7 @@ from pulsea.infrastructure.repositories.base import SessionRepository
 
 
 class VisitRepository(SessionRepository, IVisitRepository):
-  async def add(self, *, membership_id: int, checked_in_at: datetime) -> Visit:
-    visit = Visit(id=0, membership_id=membership_id, checked_in_at=checked_in_at)
+  async def add(self, visit: Visit) -> Visit:
     row = domain_to_orm(visit, generate_id=True)
     session = self.session
     session.add(row)

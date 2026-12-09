@@ -1,0 +1,13 @@
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class ServiceSettings(BaseSettings):
+  model_config = SettingsConfigDict(env_prefix="SERVICE_")
+
+  host: str = "127.0.0.1"
+  port: int = 8000
+  reload: bool = False
+  workers: int = 1
+  plans_config_json: Path = Path(__file__).with_name("plans.json")

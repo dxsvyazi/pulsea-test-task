@@ -1,3 +1,4 @@
+import json
 from asyncio import gather
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import pytest_asyncio
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from pulsea.application.errors import ClientNotFound, PlanNotFound
@@ -21,12 +23,14 @@ from pulsea.domain.services.membership import MembershipService
 from pulsea.domain.services.plan import PlanService
 from pulsea.domain.services.visit import VisitService
 from pulsea.infrastructure.models.base import BaseORM
+from pulsea.infrastructure.providers.plans import JsonPlansProvider
 from pulsea.infrastructure.repositories.client import ClientRepository
 from pulsea.infrastructure.repositories.membership import MembershipRepository
 from pulsea.infrastructure.repositories.plan import PlanRepository
 from pulsea.infrastructure.repositories.visit import VisitRepository
 from pulsea.infrastructure.session_manager import SessionManager
 from pulsea.infrastructure.uow import SqlAlchemyUnitOfWork
+from pulsea.project.configs.service import ServiceSettings
 
 
 @dataclass
@@ -53,9 +57,15 @@ def clock() -> FixedClock:
   return FixedClock()
 
 
+@pytest.fixture
+def default_plans_provider(monkeypatch: pytest.MonkeyPatch) -> JsonPlansProvider:
+  monkeypatch.delenv("SERVICE_PLANS_CONFIG_JSON", raising=False)
+  return JsonPlansProvider(ServiceSettings())
+
+
 @pytest_asyncio.fixture(loop_scope="function")
-async def client_id(uow: SqlAlchemyUnitOfWork) -> int:
-  await SeedPlans(uow, PlanService(PlanRepository(uow.session_manager))).execute()
+async def client_id(uow: SqlAlchemyUnitOfWork, default_plans_provider: JsonPlansProvider) -> int:
+  await SeedPlans(uow, PlanService(PlanRepository(uow.session_manager)), default_plans_provider).execute()
   register_client = RegisterClient(uow, ClientService(ClientRepository(uow.session_manager)))
   client = await register_client.execute(RegisterClientCommand(name="Anna", phone="+79991234567"))
   assert client.id is not None
@@ -91,9 +101,11 @@ async def test_registered_client_can_be_loaded_and_duplicate_preserves_original(
 
 
 @pytest.mark.asyncio
-async def test_plans_are_seeded_with_fixed_terms(uow: SqlAlchemyUnitOfWork) -> None:
+async def test_plans_are_seeded_with_fixed_terms(
+  uow: SqlAlchemyUnitOfWork, default_plans_provider: JsonPlansProvider
+) -> None:
   plans = PlanService(PlanRepository(uow.session_manager))
-  seed_plans = SeedPlans(uow, plans)
+  seed_plans = SeedPlans(uow, plans, default_plans_provider)
   await seed_plans.execute()
   await seed_plans.execute()
 
@@ -101,6 +113,43 @@ async def test_plans_are_seeded_with_fixed_terms(uow: SqlAlchemyUnitOfWork) -> N
     (plan.id, plan.name.value, plan.session_allowance.value, plan.duration_days.value, plan.price_rubles.value)
     for plan in await ListPlans(uow, plans).execute()
   ] == [(1, "Разовое", 1, 7, 1000), (2, "8 занятий", 8, 30, 6000), (3, "Безлимит", None, 30, 9000)]
+
+
+@pytest.mark.asyncio
+async def test_seed_plans_uses_configured_json_file(
+  uow: SqlAlchemyUnitOfWork, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+  path = tmp_path / "club-plans.json"
+  path.write_text(
+    json.dumps([{"id": 12, "name": "Тестовый", "session_allowance": None, "duration_days": 60, "price_rubles": 2500}]),
+    encoding="utf-8",
+  )
+  monkeypatch.setenv("SERVICE_PLANS_CONFIG_JSON", str(path))
+  plans = PlanService(PlanRepository(uow.session_manager))
+
+  await SeedPlans(uow, plans, JsonPlansProvider(ServiceSettings())).execute()
+
+  [plan] = await ListPlans(uow, plans).execute()
+  assert plan.id == 12
+  assert plan.name.value == "Тестовый"
+  assert plan.session_allowance.value is None
+  assert plan.duration_days.value == 60
+  assert plan.price_rubles.value == 2500
+
+
+@pytest.mark.parametrize(
+  "contents",
+  [
+    "[",
+    '[{"id": "1", "name": "Test", "session_allowance": 1, "duration_days": 7, "price_rubles": 1000}]',
+  ],
+)
+def test_json_plans_provider_rejects_malformed_input(tmp_path: Path, contents: str) -> None:
+  path = tmp_path / "invalid.json"
+  path.write_text(contents, encoding="utf-8")
+
+  with pytest.raises(ValidationError):
+    JsonPlansProvider(ServiceSettings(plans_config_json=path))()
 
 
 @pytest.mark.asyncio

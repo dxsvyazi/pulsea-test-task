@@ -1,0 +1,23 @@
+[
+  {
+    "id": 1,
+    "name": "Разовое",
+    "session_allowance": 1,
+    "duration_days": 7,
+    "price_rubles": 1000
+  },
+  {
+    "id": 2,
+    "name": "8 занятий",
+    "session_allowance": 8,
+    "duration_days": 30,
+    "price_rubles": 6000
+  },
+  {
+    "id": 3,
+    "name": "Безлимит",
+    "session_allowance": null,
+    "duration_days": 30,
+    "price_rubles": 9000
+  }
+]

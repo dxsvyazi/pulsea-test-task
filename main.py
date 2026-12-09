@@ -1,4 +1,5 @@
 import uvicorn
+
 from pulsea.project.configs.service import ServiceSettings
 
 
@@ -7,10 +8,10 @@ def main() -> None:
 
   uvicorn.run(
     "pulsea.bootstrap:create_app",
-    host=settings.SERVICE_HOST,
-    port=settings.SERVICE_PORT,
-    reload=settings.SERVICE_RELOAD,
-    workers=settings.SERVICE_WORKERS,
+    host=settings.host,
+    port=settings.port,
+    reload=settings.reload,
+    workers=settings.workers,
     factory=True,
     access_log=False,
   )

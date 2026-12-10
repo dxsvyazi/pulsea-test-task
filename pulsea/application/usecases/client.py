@@ -38,6 +38,7 @@ class GetClient:
   async def execute(self, client_id: int) -> ClientDetails:
     async with self.uow.begin():
       client = await self.clients.get(client_id)
+
       active_membership = await self.memberships.get_active(client_id, on=self.clock().date())
 
       return ClientDetails(client=client, active_membership=active_membership)

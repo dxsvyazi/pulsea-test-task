@@ -11,13 +11,12 @@ class MembershipService:
   repository: IMembershipRepository
 
   async def purchase(self, membership: Membership) -> Membership:
-    """Persist a purchase within a write transaction that serializes competing purchases."""
-    active = await self.get_active(membership.client_id, on=membership.purchase_date)
+    purchased = await self.repository.add_if_no_active(membership)
 
-    if active is not None:
+    if purchased is None:
       raise ActiveMembershipExists
 
-    return await self.repository.add(membership)
+    return purchased
 
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
     return await self.repository.get_active(client_id, on=on)

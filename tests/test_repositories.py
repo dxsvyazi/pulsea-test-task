@@ -128,6 +128,28 @@ async def test_membership_purchase_requires_no_active_membership(uow: SqlAlchemy
 
 
 @pytest.mark.asyncio
+async def test_purchase_rejects_overlap_when_a_later_dated_purchase_commits_first(uow: SqlAlchemyUnitOfWork) -> None:
+  clients = ClientService(ClientRepository(uow.session_manager))
+  plans = PlanService(PlanRepository(uow.session_manager))
+  memberships = MembershipService(MembershipRepository(uow.session_manager))
+  plan = make_plan(1, None)
+
+  async with uow.begin():
+    client = await clients.register(make_client("Anna", "+79991234567"))
+    assert client.id is not None
+    await plans.seed(plan)
+
+  first_to_commit = Membership.purchase(client_id=client.id, plan=plan, purchase_date=date(2026, 12, 10))
+  delayed = Membership.purchase(client_id=client.id, plan=plan, purchase_date=date(2026, 12, 9))
+  async with uow.begin():
+    await memberships.purchase(first_to_commit)
+
+  with pytest.raises(ActiveMembershipExists):
+    async with uow.begin():
+      await memberships.purchase(delayed)
+
+
+@pytest.mark.asyncio
 async def test_membership_lookup_respects_dates_and_persisted_session_balance(uow: SqlAlchemyUnitOfWork) -> None:
   clients = ClientRepository(uow.session_manager)
   plans = PlanRepository(uow.session_manager)

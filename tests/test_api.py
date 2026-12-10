@@ -1,4 +1,5 @@
 import json
+from asyncio import gather
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -62,6 +63,21 @@ async def test_register_duplicate_phone(app: FastAPI) -> None:
   client = await register_client(app)
   status, _ = await request(app, "POST", "/clients", data={"name": "Maria", "phone": client["phone"]})
   assert status == 409
+
+
+@pytest.mark.asyncio
+async def test_competing_purchases_persist_one_membership_in_memory(database_settings: DatabaseSettings) -> None:
+  settings = database_settings.model_copy(update={"pulsea_database_url": SecretStr("sqlite+aiosqlite:///:memory:")})
+  app = create_app(container=create_container(settings))
+
+  async with app.router.lifespan_context(app):
+    client = await register_client(app)
+    path = f"/clients/{client['id']}"
+    results = await gather(*(request(app, "POST", f"{path}/memberships", data={"plan_id": 1}) for _ in range(2)))
+
+    assert sorted(status for status, _ in results) == [201, 409]
+    (membership,) = (body for status, body in results if status == 201)
+    assert await request(app, "GET", path) == (200, {**client, "active_membership": membership})
 
 
 @pytest.mark.asyncio

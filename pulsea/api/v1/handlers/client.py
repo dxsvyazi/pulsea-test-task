@@ -1,13 +1,12 @@
 from fastapi import APIRouter, status
 from wireup import Injected
-from wireup.integration.fastapi import WireupRoute
 
 from pulsea.api.v1.mappers import client as mapper
 from pulsea.api.v1.parameters import ClientId
 from pulsea.api.v1.schemas.client import ClientDetailsResponse, ClientPhone, ClientResponse, RegisterClientRequest
 from pulsea.application.usecases.client import GetClient, GetClientByPhone, RegisterClient
 
-router = APIRouter(prefix="/clients", tags=["clients"], route_class=WireupRoute)
+router = APIRouter(prefix="/clients", tags=["clients"])
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

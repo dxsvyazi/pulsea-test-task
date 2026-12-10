@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from typing import Any, Self
+from typing import Any, Self, cast
 
 from pulsea.domain.entities.base import BaseEntity
 from pulsea.domain.entities.plan import Plan
@@ -18,10 +18,10 @@ def _require_calendar_date(value: object, *, field: str) -> date:
 
 
 @dataclass(frozen=True, kw_only=True)
-class Membership(BaseEntity[int | None]):
+class Membership[T: int | None = int](BaseEntity[T]):
   __hash__: Any = None
 
-  id: int | None = None
+  id: T = cast(T, None)
   client_id: int
   plan_id: int
   purchase_date: date
@@ -45,7 +45,7 @@ class Membership(BaseEntity[int | None]):
     return _require_calendar_date(value, field="Last valid date")
 
   @classmethod
-  def purchase(cls, *, client_id: int, plan: Plan, purchase_date: date, id: int | None = None) -> Self:
+  def purchase(cls, *, client_id: int, plan: Plan, purchase_date: date, id: T = cast(Any, None)) -> Self:
     purchase_date = cls.validate_purchase_date(purchase_date)
 
     return cls(

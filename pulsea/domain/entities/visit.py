@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime
+from typing import cast
 
 from pulsea.domain.entities.base import BaseEntity
 from pulsea.domain.validation import validate
@@ -7,13 +8,10 @@ from pulsea.shared.utils.timestamps import as_utc
 
 
 @dataclass(frozen=True, kw_only=True)
-class Visit(BaseEntity[int | None]):
-  id: int | None = None
+class Visit[T: int | None = int](BaseEntity[T]):
+  id: T = cast(T, None)
   membership_id: int
   checked_in_at: datetime
-
-  def __post_init__(self) -> None:
-    super().__post_init__()
 
   @validate("checked_in_at")
   @classmethod

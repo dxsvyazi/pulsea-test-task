@@ -22,12 +22,15 @@ class RecordVisit:
 
       # Start with a write so SQLite does not have to upgrade a read transaction.
       membership_id = await self.visits.record_for_active_membership(client_id, on=on, checked_in_at=checked_in_at)
+
       if membership_id is None:
         raise NoActiveMembership
 
       membership = await self.memberships.get(membership_id)
+
       if membership is None:
         raise NoActiveMembership
+
       await self.memberships.consume_session(membership, on=on)
 
       return membership.remaining_sessions.value

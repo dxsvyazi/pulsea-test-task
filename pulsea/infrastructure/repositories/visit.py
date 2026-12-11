@@ -30,6 +30,7 @@ class VisitRepository(SessionRepository, IVisitRepository):
       .from_select([VisitORM.membership_id, VisitORM.checked_in_at], active_membership)
       .returning(VisitORM.membership_id)
     )
+
     return await self.session.scalar(stmt)
 
   async def list_for_client(self, client_id: int) -> list[Visit]:

@@ -20,7 +20,7 @@ def _active_during(client_id: int, starts_on: date, ends_on: date) -> ColumnElem
   )
 
 
-def select_active_membership(client_id: int, *, on: date) -> Select[tuple[MembershipORM]]:
+def select_active_membership(client_id: int, *, on: date) -> Select[MembershipORM]:
   return (
     select(MembershipORM)
     .where(_active_during(client_id, on, on))
@@ -40,6 +40,7 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
 
   async def add_if_no_active(self, membership: Membership) -> Membership | None:
     values = domain_to_orm(membership, generate_id=True).dump()
+
     del values["id"]
 
     active = (
@@ -51,14 +52,17 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
     stmt = insert(MembershipORM).from_select(list(values), candidate).returning(MembershipORM)
 
     row = await self.session.scalar(stmt)
+
     return row and orm_to_domain(row)
 
   async def get(self, membership_id: int) -> Membership | None:
     row = await self.session.get(MembershipORM, membership_id)
+
     return orm_to_domain(row) if row is not None else None
 
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
     stmt = select_active_membership(client_id, on=on)
+
     if (row := await self.session.scalar(stmt)) is None:
       return None
 
@@ -67,7 +71,9 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
     return membership if membership.is_active(on=on) else None
 
   async def update_remaining_sessions(self, membership: Membership) -> None:
-    if membership.id is None or (row := await self.session.get(MembershipORM, membership.id)) is None:
+    row = await self.session.get(MembershipORM, membership.id)
+
+    if row is None:
       raise NoActiveMembership
 
     row.remaining_sessions = membership.remaining_sessions.value

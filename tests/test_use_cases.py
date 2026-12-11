@@ -2,14 +2,15 @@ import json
 from asyncio import gather
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock
 
 import pytest
 import pytest_asyncio
 from pydantic import ValidationError
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import event
+from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from pulsea.application.commands.client import RegisterClientCommand
 from pulsea.application.commands.membership import PurchaseMembershipCommand
@@ -18,7 +19,6 @@ from pulsea.application.usecases.membership import PurchaseMembership
 from pulsea.application.usecases.plan import ListPlans, SeedPlans
 from pulsea.application.usecases.visit import ListVisits, RecordVisit
 from pulsea.domain.entities.membership import Membership
-from pulsea.domain.entities.visit import Visit
 from pulsea.domain.exceptions.client import ClientNotFound, DuplicatePhoneNumber
 from pulsea.domain.exceptions.membership import ActiveMembershipExists, NoActiveMembership
 from pulsea.domain.exceptions.plan import PlanNotFound
@@ -247,22 +247,55 @@ async def test_competing_visits_consume_the_final_session_once_and_history_spans
 
 
 @pytest.mark.asyncio
+async def test_check_in_starts_with_a_conditional_write(
+  uow: SqlAlchemyUnitOfWork, client_id: int, clock: FixedClock
+) -> None:
+  await purchase_membership(uow, clock).execute(PurchaseMembershipCommand(client_id=client_id, plan_id=1))
+  visits = VisitService(VisitRepository(uow.session_manager))
+  record_visit = RecordVisit(uow, MembershipService(MembershipRepository(uow.session_manager)), visits, clock)
+
+  engine = uow.session_manager.session_maker.kw["bind"]
+  assert isinstance(engine, AsyncEngine)
+  statements: list[str] = []
+
+  @event.listens_for(engine.sync_engine, "before_cursor_execute")
+  def capture_statement(
+    _connection: object,
+    _cursor: object,
+    statement: str,
+    _parameters: object,
+    _context: object,
+    _executemany: bool,
+  ) -> None:
+    statements.append(" ".join(statement.upper().split()))
+
+  assert await record_visit.execute(client_id) == 0
+  assert statements[0].startswith("INSERT INTO VISITS ")
+  assert "SELECT " in statements[0]
+
+
+@pytest.mark.asyncio
 async def test_failed_check_in_rolls_back_both_changes(
   uow: SqlAlchemyUnitOfWork, client_id: int, clock: FixedClock
 ) -> None:
-  class FailingVisitService(VisitService):
-    async def record(self, visit: Visit) -> Visit:
-      await super().record(visit)
-      raise RuntimeError("check-in cancelled after insertion")
-
-  memberships = MembershipService(MembershipRepository(uow.session_manager))
   repository = VisitRepository(uow.session_manager)
+
+  class FailingMembershipService(MembershipService):
+    async def consume_session(self, membership: Membership, *, on: date) -> None:
+      await super().consume_session(membership, on=on)
+      await uow.session_manager.get_session().flush()
+      [visit] = await repository.list_for_client(client_id)
+      assert visit.membership_id == membership.id
+      raise RuntimeError("check-in cancelled after decrement")
+
+  membership_repository = MembershipRepository(uow.session_manager)
+  visits = VisitService(repository)
   await purchase_membership(uow, clock).execute(PurchaseMembershipCommand(client_id=client_id, plan_id=1))
 
-  failed_record = RecordVisit(uow, memberships, FailingVisitService(repository), clock)
-  with pytest.raises(RuntimeError, match="check-in cancelled after insertion"):
+  failed_record = RecordVisit(uow, FailingMembershipService(membership_repository), visits, clock)
+  with pytest.raises(RuntimeError, match="check-in cancelled after decrement"):
     await failed_record.execute(client_id)
 
-  visits = VisitService(repository)
   assert await ListVisits(uow, visits).execute(client_id) == []
+  memberships = MembershipService(membership_repository)
   assert await RecordVisit(uow, memberships, visits, clock).execute(client_id) == 0

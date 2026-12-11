@@ -16,6 +16,9 @@ class IMembershipRepository(ABC):
     ...
 
   @abstractmethod
+  async def get(self, membership_id: int) -> Membership | None: ...
+
+  @abstractmethod
   async def get_active(self, client_id: int, *, on: date) -> Membership | None: ...
 
   @abstractmethod

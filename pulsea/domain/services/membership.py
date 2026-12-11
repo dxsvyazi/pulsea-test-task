@@ -18,6 +18,9 @@ class MembershipService:
 
     return purchased
 
+  async def get(self, membership_id: int) -> Membership | None:
+    return await self.repository.get(membership_id)
+
   async def get_active(self, client_id: int, *, on: date) -> Membership | None:
     return await self.repository.get_active(client_id, on=on)
 

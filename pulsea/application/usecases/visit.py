@@ -16,16 +16,19 @@ class RecordVisit:
   clock: IClock
 
   async def execute(self, client_id: int) -> int | None:
-    async with self.uow.begin(write=True):
+    async with self.uow.begin():
       checked_in_at = self.clock()
       on = checked_in_at.date()
-      membership = await self.memberships.get_active(client_id, on=on)
 
-      if membership is None or membership.id is None:
+      # Start with a write so SQLite does not have to upgrade a read transaction.
+      membership_id = await self.visits.record_for_active_membership(client_id, on=on, checked_in_at=checked_in_at)
+      if membership_id is None:
         raise NoActiveMembership
 
+      membership = await self.memberships.get(membership_id)
+      if membership is None:
+        raise NoActiveMembership
       await self.memberships.consume_session(membership, on=on)
-      await self.visits.record(Visit(membership_id=membership.id, checked_in_at=checked_in_at))
 
       return membership.remaining_sessions.value
 

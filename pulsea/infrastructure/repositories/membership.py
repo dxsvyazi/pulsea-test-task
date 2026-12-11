@@ -1,6 +1,6 @@
 from datetime import date
 
-from sqlalchemy import ColumnElement, and_, literal, or_, select
+from sqlalchemy import ColumnElement, Select, and_, literal, or_, select
 from sqlalchemy.dialects.sqlite import insert
 
 from pulsea.domain.entities.membership import Membership
@@ -17,6 +17,15 @@ def _active_during(client_id: int, starts_on: date, ends_on: date) -> ColumnElem
     MembershipORM.purchase_date <= ends_on,
     MembershipORM.last_valid_date >= starts_on,
     or_(MembershipORM.remaining_sessions.is_(None), MembershipORM.remaining_sessions > 0),
+  )
+
+
+def select_active_membership(client_id: int, *, on: date) -> Select[tuple[MembershipORM]]:
+  return (
+    select(MembershipORM)
+    .where(_active_during(client_id, on, on))
+    .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
+    .limit(1)
   )
 
 
@@ -44,14 +53,12 @@ class MembershipRepository(SessionRepository, IMembershipRepository):
     row = await self.session.scalar(stmt)
     return row and orm_to_domain(row)
 
-  async def get_active(self, client_id: int, *, on: date) -> Membership | None:
-    stmt = (
-      select(MembershipORM)
-      .where(_active_during(client_id, on, on))
-      .order_by(MembershipORM.purchase_date.desc(), MembershipORM.id.desc())
-      .limit(1)
-    )
+  async def get(self, membership_id: int) -> Membership | None:
+    row = await self.session.get(MembershipORM, membership_id)
+    return orm_to_domain(row) if row is not None else None
 
+  async def get_active(self, client_id: int, *, on: date) -> Membership | None:
+    stmt = select_active_membership(client_id, on=on)
     if (row := await self.session.scalar(stmt)) is None:
       return None
 

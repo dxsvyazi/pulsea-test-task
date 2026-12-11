@@ -173,8 +173,9 @@ respectively. An exhausted limited membership has `0` remaining sessions.
   keep their unlimited balance and still expire at the end of their term.
 - SQLite enforces phone uniqueness. A conditional insert rejects purchases
   whose terms overlap a membership with sessions left or unlimited sessions.
-  Check-ins use `BEGIN IMMEDIATE` before checking eligibility. The balance
-  update and visit insert commit together or roll back together.
+  Check-ins start with a conditional insert that checks membership eligibility
+  when SQLite acquires its write lock. The visit insert and any session
+  decrement commit together or roll back together.
 
 ## Configuration
 
